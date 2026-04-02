@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KIA Core Values Test</title>
+    <style>
+        :root {
+            --kia-black: #050505;
+            --kia-white: #ffffff;
+            --kia-red: #ea0029;
+            --kia-gray: #f4f4f4;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--kia-gray); display: flex; justify-content: center; align-items: center; min-height: 100vh; color: var(--kia-black); }
+        
+        #app { background: var(--kia-white); width: 100%; max-width: 500px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); position: relative; }
+        .header { text-align: center; margin-bottom: 30px; letter-spacing: 3px; font-weight: bold; }
+        
+        /* Step Sections */
+        .step { display: none; }
+        .step.active { display: block; }
+
+        input[type="text"] {
+            width: 100%; padding: 15px; border: 1px solid #ccc; margin-bottom: 20px; outline: none; font-size: 16px;
+        }
+
+        .kia-btn {
+            width: 100%; padding: 15px; background: var(--kia-black); color: white; border: none; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s;
+        }
+        .kia-btn:hover { background: #333; }
+
+        .option-btn {
+            width: 100%; padding: 15px; border: 1px solid #ddd; background: white; text-align: left; margin-bottom: 10px; cursor: pointer; transition: 0.2s;
+        }
+        .option-btn:hover { border-color: var(--kia-black); background: #f9f9f9; }
+
+        .result-item { margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; font-size: 14px; }
+        .correct-text { color: var(--kia-red); font-weight: bold; }
+        
+        .loading { display: none; text-align: center; margin-top: 10px; font-size: 12px; color: #888; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="header"><h1>KIA</h1></div>
+
+    <!-- Step 1: 이름 입력 -->
+    <div id="step1" class="step active">
+        <h2 style="margin-bottom:20px; font-size:18px;">테스트 시작을 위해<br>성함을 입력해주세요.</h2>
+        <input type="text" id="userName" placeholder="이름을 입력하세요">
+        <button class="kia-btn" onclick="startQuiz()">테스트 시작</button>
+    </div>
+
+    <!-- Step 2: 퀴즈 -->
+    <div id="step2" class="step">
+        <div id="progress" style="font-size:12px; margin-bottom:10px; color:var(--kia-red);">1 / 5</div>
+        <h2 id="questionText" style="margin-bottom:25px; font-size:18px; line-height:1.4;"></h2>
+        <div id="options"></div>
+    </div>
+
+    <!-- Step 3: 결과 -->
+    <div id="step3" class="step">
+        <h2 style="font-size:22px; margin-bottom:10px;">테스트 결과</h2>
+        <p id="finalScore" style="font-size:18px; font-weight:bold; margin-bottom:20px;"></p>
+        <div id="answerSummary" style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;"></div>
+        <div id="loadingStatus" class="loading">데이터를 저장 중입니다...</div>
+        <button class="kia-btn" onclick="location.reload()">다시 하기</button>
+    </div>
+</div>
+
+<script>
+    // 구글 앱스 스크립트 배포 후 받은 WEB_APP_URL을 여기에 넣으세요.
+    const SCRIPT_URL = "여기에_구글_스크립트_URL을_붙여넣으세요";
+
+    const quizData = [
+        { q: "기아의 모든 가치는 '이것'에서 시작됩니다. 최고의 품질과 최상의 서비스를 제공함으로써 실현해야 할 최상의 가치는?", options: ["주주 이익 극대화", "고객 감동", "기술의 진보", "경쟁사 압도"], a: 1 },
+        { q: "현재에 안주하지 않고 새로운 가능성에 도전하며, 실패를 두려워하지 않는 태도를 뜻하는 기아의 핵심 가치는?", options: ["도전적 실행", "성과 지향", "빠른 변화", "불굴의 의지"], a: 0 },
+        { q: "타 부문과의 벽을 허물고 '우리'라는 공동체 의식을 바탕으로 시너지를 창출하는 행동은?", options: ["개별 목표 달성 우선", "철저한 분업 체계", "소통과 협력", "수직적 보고 체계"], a: 2 },
+        { q: "우리 조직의 미래가 구성원의 역량에 달려 있다고 믿고, 개인의 창의성을 존중하는 가치는?", options: ["인재 채용", "복지 향상", "인재 존중", "연봉 서열"], a: 2 },
+        { q: "문화와 관습의 다양성을 존중하며 글로벌 일류 기업으로서 경쟁력을 확보하는 가치는?", options: ["해외 영업 강화", "글로벌 지향", "시장 점유율 1위", "현지화 전략"], a: 1 }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let userName = "";
+    let userAnswers = [];
+
+    function startQuiz() {
+        userName = document.getElementById('userName').value.trim();
+        if(!userName) return alert("이름을 입력해주세요.");
+        document.getElementById('step1').classList.remove('active');
+        document.getElementById('step2').classList.add('active');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = quizData[currentIdx];
+        document.getElementById('progress').innerText = `${currentIdx + 1} / ${quizData.length}`;
+        document.getElementById('questionText').innerText = q.q;
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = "";
+        
+        q.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => nextQuestion(i);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function nextQuestion(selectedIdx) {
+        userAnswers.push(quizData[currentIdx].options[selectedIdx]);
+        if(selectedIdx === quizData[currentIdx].a) score++;
+        
+        currentIdx++;
+        if(currentIdx < quizData.length) {
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('step2').classList.remove('active');
+        document.getElementById('step3').classList.add('active');
+        document.getElementById('finalScore').innerText = `${userName}님의 점수는 ${score * 20}점 입니다.`;
+        
+        let summaryHtml = "";
+        quizData.forEach((q, i) => {
+            summaryHtml += `<div class="result-item">
+                <p><b>Q${i+1}.</b> ${q.q}</p>
+                <p>선택: ${userAnswers[i]} / <span class="correct-text">정답: ${q.options[q.a]}</span></p>
+            </div>`;
+        });
+        document.getElementById('answerSummary').innerHTML = summaryHtml;
+        
+        sendDataToSheet();
+    }
+
+    function sendDataToSheet() {
+        if(SCRIPT_URL === "여기에_구글_스크립트_URL을_붙여넣으세요") return;
+        
+        document.getElementById('loadingStatus').style.display = 'block';
+        const data = {
+            name: userName,
+            score: score * 20,
+            answers: userAnswers.join(", "),
+            date: new Date().toLocaleString()
+        };
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors', // CORS 이슈 방지
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        }).then(() => {
+            document.getElementById('loadingStatus').innerText = "데이터가 성공적으로 저장되었습니다.";
+        }).catch(err => {
+            console.error(err);
+            document.getElementById('loadingStatus').innerText = "저장 중 오류가 발생했습니다.";
+        });
+    }
+</script>
+
+</body>
+</html>
